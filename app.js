@@ -179,6 +179,7 @@ const V = {
       ${falta ? `<div class="banda">A ${falta} productos les falta precio o costo. Sin precio no se pueden vender; sin costo la utilidad sale inflada.<br><button data-a="captura">Completar datos</button></div>` : ""}
       ${sinCatalogo()}
       <div class="fila"><button class="pri x" data-a="scanInv">Escanear</button><button class="x" data-a="nuevoProd">Nuevo producto</button><button class="x" data-a="etiquetas">Etiquetas</button></div>
+      ${ps.length ? '<button class="sec" data-a="excel">Descargar inventario en Excel</button>' : ""}
       ${filtros()}<ul class="lista">${visibles().map(p => { const c = costoDe(p.id); return `<li class="boton" data-a="verProd" data-id="${h(p.id)}" tabindex="0">${mini(p)}<div class="t"><b>${h(p.nombre)}</b><small>${h(p.id)}, ${p.precio == null ? "sin precio" : $$(p.precio)}${c ? `, costo ${$$(c.total)}` : ", sin costo"}</small></div><div class="stock ${p.stock <= p.minimo ? "bajo" : ""}">${p.stock}<small style="display:block;font-weight:400;font-size:13px">${p.stock <= p.minimo ? "reponer" : "en stock"}</small></div></li>`; }).join("") || '<li class="vacio">No hay productos que coincidan.</li>'}</ul>`;
   },
   pedidos() {
@@ -404,6 +405,19 @@ const A = {
       F.push([v.fecha, hora(v.ts), v.id, x.sku || "", x.nombre, x.cant, x.precio, c ? K.r2(c.material) : "", c ? K.r2(c.trabajo) : "", v.descuento, v.metodo, v.vendedor, v.pedidoId ? "pedido" : "mostrador", v.cancelada ? "si" : "no"]);
     }
     bajar(`ventas-${K.fechaLocal()}.csv`, K.csv(F), "text/csv");
+  },
+  // Todos los productos del catálogo, sin importar el filtro en pantalla. Dato sin capturar = celda vacía.
+  async excel() {
+    if (!esAdmin()) return;
+    try {
+      const { libroExcel } = await import("./excel.js");
+      const filas = prods().map(p => { const c = K.vigente(D.costos[p.id]?.hist, Date.now()); return [p.nombre, D.categorias[p.cat]?.nombre, p.stock, p.precio, c?.material, c?.horas, p.id]; });
+      bajar(`inventario-${K.fechaLocal()}.xlsx`, libroExcel("Inventario", [
+        { titulo: "Nombre del producto", tipo: "texto", ancho: 32 }, { titulo: "Categoría", tipo: "texto", ancho: 16 }, { titulo: "Existencia", tipo: "entero", ancho: 13 },
+        { titulo: "Precio de venta", tipo: "pesos", ancho: 18 }, { titulo: "Costo de material", tipo: "pesos", ancho: 20 }, { titulo: "Horas de trabajo", tipo: "decimal", ancho: 19 }, { titulo: "Código del producto", tipo: "texto", ancho: 22 }], filas),
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      aviso(`Inventario descargado: ${filas.length} ${filas.length === 1 ? "producto" : "productos"}`);
+    } catch (e) { console.error(e); aviso("No se pudo crear el archivo de Excel. Conéctate a internet, recarga la app e inténtalo de nuevo."); }
   },
   respaldo() { const { usuarios, ...R } = D; bajar(`respaldo-${K.fechaLocal()}.json`, JSON.stringify({ app: "crochet", version: 1, datos: R }), "application/json"); },
   restaurar() {

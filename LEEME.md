@@ -31,7 +31,7 @@ El teléfono solo permite usar la cámara en una dirección `https`. Una opción
 2. **Settings → Pages**: publica la rama `main`, carpeta `/ (root)`.
 3. En Firebase, **Authentication → Configuración → Dominios autorizados**, agrega `TU_USUARIO.github.io`.
 
-No subas al repositorio respaldos ni archivos CSV: contienen datos del negocio y de clientes.
+No subas al repositorio respaldos ni archivos CSV o Excel: contienen datos del negocio y de clientes.
 
 ## 4. Primera administradora
 
@@ -60,6 +60,7 @@ Si una venta se rechaza, la app muestra un aviso de permisos. No la uses en prod
 |---|---|
 | `calculos.js` | Fórmulas: costo, saldos, utilidad. Funciones puras |
 | `datos.js` | Guardado local o en la nube, con la misma interfaz |
+| `excel.js` | Arma el archivo `.xlsx` del inventario, sin bibliotecas externas |
 | `app.js`, `estilo.css` | Pantallas |
 | `sw.js` | Copia de archivos para abrir sin internet |
 | `firestore.rules` | Permisos |
@@ -89,6 +90,13 @@ Un pedido es ingreso al entregarse; sus anticipos cuentan antes solo en el flujo
 ## Fotos
 
 En *Inventario*, toca un producto y usa *Tomar foto* o *Elegir foto*. Se guardan reducidas en Firestore (colección `fotos`), no en Firebase Storage, y quedan en el teléfono para verse sin internet. El respaldo `.json` las incluye.
+
+## Inventario en Excel
+
+*Inventario → Descargar inventario en Excel* genera `inventario-AAAA-MM-DD.xlsx` con nombre, categoría, existencia, precio de venta, costo de material, horas de trabajo y código. Incluye todos los productos del catálogo, aunque haya un filtro en pantalla. Una celda vacía es un dato sin capturar. Solo lo ve quien administra. Es una copia para consulta: cambiarla no modifica la app, y no sustituye al respaldo `.json`.
+
+    import pandas as pd
+    inv = pd.read_excel("inventario-2026-12-26.xlsx")     # requiere openpyxl
 
 ## Límites conocidos
 

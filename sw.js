@@ -1,7 +1,7 @@
 // Permite abrir la app sin internet. Guarda una copia de todos los archivos.
 // lib/ no cambia: se sirve de la copia. Lo demás: primero la red (máx. 3 s) y si no, la copia.
 const CACHE = "tejidos-v1";
-const ARCHIVOS = ["./", "index.html", "estilo.css", "app.js", "datos.js", "calculos.js", "catalogo.js", "config.js", "manifest.webmanifest",
+const ARCHIVOS = ["./", "index.html", "estilo.css", "app.js", "datos.js", "calculos.js", "excel.js", "catalogo.js", "config.js", "manifest.webmanifest",
   "icono-192.png", "icono-512.png", "lib/figtree.woff2", "lib/jsbarcode.min.js", "lib/zxing.min.js",
   "lib/firebase-app.js", "lib/firebase-auth.js", "lib/firebase-firestore.js"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));
