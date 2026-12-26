@@ -6,7 +6,7 @@
 import { firebase as cfg } from "./config.js";
 export const inc = n => ({ $inc: n });
 export const enNube = !!cfg;
-export const COLS = ["categorias", "productos", "costos", "config", "ventas", "movimientos", "pedidos", "gastos", "usuarios"];
+export const COLS = ["categorias", "productos", "costos", "config", "ventas", "movimientos", "pedidos", "gastos", "fotos", "usuarios"];
 let alFallar = () => {};
 export const siFalla = f => { alFallar = f; };
 
@@ -47,12 +47,19 @@ async function nube() {
       const q = uid ? F.query(F.collection(db, c), F.where("uid", "==", uid)) : F.collection(db, c);
       cortes.push(F.onSnapshot(q, { includeMetadataChanges: true },
         s => cb(Object.fromEntries(s.docs.map(x => [x.id, x.data()])), s.metadata.hasPendingWrites, s.metadata.fromCache),
-        e => alFallar(e)));
+        e => alFallar(e, c)));
     },
     aplicar(ops) {
-      for (let i = 0; i < ops.length; i += 400) {
+      // Cada envío admite un tamaño limitado: se parte en lotes de 400 operaciones o ~4 MB (por las fotos).
+      const lotes = [[]]; let peso = 0;
+      for (const o of ops) {
+        const p = o.d?.img?.length || 500;
+        if (lotes.at(-1).length >= 400 || (peso + p > 4e6 && lotes.at(-1).length)) { lotes.push([]); peso = 0; }
+        lotes.at(-1).push(o); peso += p;
+      }
+      for (const lote of lotes) {
         const b = F.writeBatch(db);
-        for (const o of ops.slice(i, i + 400)) {
+        for (const o of lote) {
           const ref = F.doc(db, o.c, o.id);
           if (o.t === "del") b.delete(ref); else if (o.t === "set") b.set(ref, pone(o.d)); else b.update(ref, pone(o.d));
         }

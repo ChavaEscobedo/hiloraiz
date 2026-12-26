@@ -86,6 +86,10 @@ Para el producto *i* en el instante *t*:
 
 Un pedido es ingreso al entregarse; sus anticipos cuentan antes solo en el flujo de efectivo. Un pedido no toca el stock, porque la pieza se teje para él.
 
+## Fotos
+
+En *Inventario*, toca un producto y usa *Tomar foto* o *Elegir foto*. Se guardan reducidas en Firestore (colección `fotos`), no en Firebase Storage, y quedan en el teléfono para verse sin internet. El respaldo `.json` las incluye.
+
 ## Límites conocidos
 
 - La cuota gratuita de Firestore es de 50 000 lecturas y 20 000 escrituras por día. La app de la administradora lee el historial completo al abrirse tras un rato sin uso; con varios miles de ventas convendrá limitarlo a los últimos meses.

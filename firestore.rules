@@ -34,6 +34,14 @@ service cloud.firestore {
            == getAfter(venta(request.resource.data.ultimaVenta)).data.cant[sku];
     }
 
+    // Fotos: todos las ven, solo la administradora las cambia. Límite de tamaño por foto.
+    match /fotos/{sku} {
+      allow read: if admin() || vendedor();
+      allow delete: if admin();
+      allow create, update: if admin() && request.resource.data.img is string
+        && request.resource.data.img.size() < 300000;
+    }
+
     match /ventas/{id} {
       allow read:  if admin() || (vendedor() && resource.data.uid == request.auth.uid);
       allow write: if admin();

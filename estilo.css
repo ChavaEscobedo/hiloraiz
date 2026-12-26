@@ -22,6 +22,8 @@ input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--marca)}
 .lista{list-style:none;margin:0;padding:0}.lista>li{border-bottom:1px solid var(--linea);padding:10px 0;display:flex;gap:12px;align-items:center}
 .lista .t{flex:1}.lista b{display:block;font-weight:650}.lista small,.nota{color:var(--gris);font-size:14px}.lista .n{text-align:right;font-variant-numeric:tabular-nums}
 li.boton{cursor:pointer}
+.mini{width:58px;height:58px;flex:none;border-radius:12px;object-fit:cover;background:var(--campo);display:grid;place-items:center;font-weight:700;font-size:21px;color:var(--acc)}
+.foto{width:100%;max-height:260px;object-fit:contain;border-radius:14px;background:var(--campo);display:block}.foto[hidden]{display:none}
 .stock{min-width:44px;text-align:center;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}.bajo{color:var(--mal)}
 .cant{display:flex;align-items:center;gap:4px}.cant button{width:44px;padding:0;font-size:20px}.cant span{min-width:28px;text-align:center;font-weight:700}
 .carrito{background:var(--campo);border-radius:18px;padding:14px}.carrito .lista>li{border-color:var(--linea)}.carrito button.sec,.carrito .cant button{background:var(--bg)}

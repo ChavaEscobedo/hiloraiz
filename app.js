@@ -57,6 +57,41 @@ const campo = (n, t, v = "", at = "", ay = "") => `<label>${t}<input name="${n}"
 const DEC = 'inputmode="decimal" autocomplete="off"', ENT = 'inputmode="numeric" autocomplete="off"';
 const opc = (xs, v) => xs.map(([k, t]) => `<option value="${h(k)}"${k === v ? " selected" : ""}>${h(t)}</option>`).join("");
 
+/* ---------- fotos ---------- */
+// Se guardan reducidas (lado mayor 640 px, menos de ~110 kB) como texto dentro de la base de datos.
+// Al volver a codificarlas se pierden los metadatos del original, como la ubicación GPS.
+const urls = {};
+function urlFoto(sku) {
+  const img = D.fotos[sku]?.img; if (!img) return null;
+  if (urls[sku]?.img !== img) {
+    if (urls[sku]) URL.revokeObjectURL(urls[sku].url);
+    try {
+      const b = atob(img.split(",")[1]), u = Uint8Array.from(b, c => c.charCodeAt(0));
+      urls[sku] = { img, url: URL.createObjectURL(new Blob([u], { type: "image/jpeg" })) };
+    } catch { return null; }
+  }
+  return urls[sku].url;
+}
+const mini = p => { const u = urlFoto(p.id); return u ? `<img class="mini" src="${u}" alt="" loading="lazy">` : `<div class="mini" aria-hidden="true">${h(p.nombre[0])}</div>`; };
+async function reducir(archivo) {
+  const b = await createImageBitmap(archivo), cv = document.createElement("canvas"), x = cv.getContext("2d");
+  for (let lado = 640, q = .82; ; lado *= .85, q = .72) {
+    const e = Math.min(1, lado / Math.max(b.width, b.height));
+    cv.width = Math.max(1, Math.round(b.width * e)); cv.height = Math.max(1, Math.round(b.height * e));
+    x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.imageSmoothingQuality = "high"; x.drawImage(b, 0, 0, cv.width, cv.height);
+    const s = cv.toDataURL("image/jpeg", q);
+    if (s.length < 150000 || lado < 200) { b.close(); return s; }
+  }
+}
+function pedirFoto(modo, cb) {
+  const i = Object.assign(document.createElement("input"), { type: "file", accept: "image/*" });
+  if (modo === "camara") i.setAttribute("capture", "environment");
+  i.onchange = async () => { if (!i.files[0]) return; let s; try { s = await reducir(i.files[0]); } catch { return aviso("No se pudo leer esa imagen. Prueba con una JPG o PNG."); } cb(s); };
+  i.click();
+}
+let fotoNueva = null;                  // foto elegida en el formulario de un producto que aún no existe
+const botonesFoto = (id, hay) => `<div class="fila"><button type="button" class="x" data-a="foto" data-id="${h(id)}" data-v="camara">Tomar foto</button><button type="button" class="x" data-a="foto" data-id="${h(id)}" data-v="galeria">Elegir foto</button>${hay ? `<button type="button" class="sec mal" data-a="quitarFoto" data-id="${h(id)}">Quitar foto</button>` : ""}</div>`;
+
 /* ---------- escáner ---------- */
 let flujo, lazo = 0, alLeer;
 async function escanear(cb) {
@@ -132,10 +167,10 @@ const V = {
     }
     const it = items();
     return cab + `<button class="pri" data-a="scanVenta" style="min-height:58px;font-size:18px">Escanear producto</button>
-      ${it.length ? `<section class="carrito"><h2>Venta en curso</h2><ul class="lista">${it.map(x => `<li><div class="t"><b>${h(x.nombre)}</b><small>${$$(x.precio)} c/u${x.cant > D.productos[x.sku].stock ? ` <span class="mal">Solo hay ${D.productos[x.sku].stock} en inventario</span>` : ""}</small></div><div class="cant"><button data-a="menos" data-id="${h(x.sku)}" aria-label="Quitar uno">−</button><span>${x.cant}</span><button data-a="mas" data-id="${h(x.sku)}" aria-label="Agregar uno">+</button></div></li>`).join("")}</ul>
+      ${it.length ? `<section class="carrito"><h2>Venta en curso</h2><ul class="lista">${it.map(x => `<li>${mini({ id: x.sku, nombre: x.nombre })}<div class="t"><b>${h(x.nombre)}</b><small>${$$(x.precio)} c/u${x.cant > D.productos[x.sku].stock ? ` <span class="mal">Solo hay ${D.productos[x.sku].stock} en inventario</span>` : ""}</small></div><div class="cant"><button data-a="menos" data-id="${h(x.sku)}" aria-label="Quitar uno">−</button><span>${x.cant}</span><button data-a="mas" data-id="${h(x.sku)}" aria-label="Agregar uno">+</button></div></li>`).join("")}</ul>
         <div class="fila" style="margin-top:12px"><div class="x total">${$$(totalCar())}</div><button class="sec" data-a="vaciar">Vaciar</button><button class="pri" data-a="cobrar">Cobrar</button></div></section>` : ""}
       ${sinCatalogo()}${filtros()}
-      <ul class="lista">${visibles().map(p => `<li class="boton" data-a="agregar" data-id="${h(p.id)}" tabindex="0"><div class="t"><b>${h(p.nombre)}</b><small>${p.precio == null ? '<span class="mal">Sin precio</span>' : $$(p.precio)}</small></div><div class="stock ${p.stock <= 0 ? "bajo" : ""}">${p.stock}<small style="display:block;font-weight:400;font-size:13px">en stock</small></div></li>`).join("") || '<li class="vacio">No hay productos que coincidan.</li>'}</ul>`;
+      <ul class="lista">${visibles().map(p => `<li class="boton" data-a="agregar" data-id="${h(p.id)}" tabindex="0">${mini(p)}<div class="t"><b>${h(p.nombre)}</b><small>${p.precio == null ? '<span class="mal">Sin precio</span>' : $$(p.precio)}</small></div><div class="stock ${p.stock <= 0 ? "bajo" : ""}">${p.stock}<small style="display:block;font-weight:400;font-size:13px">en stock</small></div></li>`).join("") || '<li class="vacio">No hay productos que coincidan.</li>'}</ul>`;
   },
   inventario() {
     const ps = prods(), falta = ps.filter(p => p.precio == null || !D.costos[p.id]).length;
@@ -144,7 +179,7 @@ const V = {
       ${falta ? `<div class="banda">A ${falta} productos les falta precio o costo. Sin precio no se pueden vender; sin costo la utilidad sale inflada.<br><button data-a="captura">Completar datos</button></div>` : ""}
       ${sinCatalogo()}
       <div class="fila"><button class="pri x" data-a="scanInv">Escanear</button><button class="x" data-a="nuevoProd">Nuevo producto</button><button class="x" data-a="etiquetas">Etiquetas</button></div>
-      ${filtros()}<ul class="lista">${visibles().map(p => { const c = costoDe(p.id); return `<li class="boton" data-a="verProd" data-id="${h(p.id)}" tabindex="0"><div class="t"><b>${h(p.nombre)}</b><small>${h(p.id)}, ${p.precio == null ? "sin precio" : $$(p.precio)}${c ? `, costo ${$$(c.total)}` : ", sin costo"}</small></div><div class="stock ${p.stock <= p.minimo ? "bajo" : ""}">${p.stock}<small style="display:block;font-weight:400;font-size:13px">${p.stock <= p.minimo ? "reponer" : "en stock"}</small></div></li>`; }).join("") || '<li class="vacio">No hay productos que coincidan.</li>'}</ul>`;
+      ${filtros()}<ul class="lista">${visibles().map(p => { const c = costoDe(p.id); return `<li class="boton" data-a="verProd" data-id="${h(p.id)}" tabindex="0">${mini(p)}<div class="t"><b>${h(p.nombre)}</b><small>${h(p.id)}, ${p.precio == null ? "sin precio" : $$(p.precio)}${c ? `, costo ${$$(c.total)}` : ", sin costo"}</small></div><div class="stock ${p.stock <= p.minimo ? "bajo" : ""}">${p.stock}<small style="display:block;font-weight:400;font-size:13px">${p.stock <= p.minimo ? "reponer" : "en stock"}</small></div></li>`; }).join("") || '<li class="vacio">No hay productos que coincidan.</li>'}</ul>`;
   },
   pedidos() {
     const ps = arr("pedidos"), ab = ps.filter(p => !["entregado", "cancelado"].includes(p.estado)).sort((a, b) => (a.entrega || "9").localeCompare(b.entrega || "9"));
@@ -233,8 +268,8 @@ const A = {
   },
 
   verProd(id) {
-    const p = D.productos[id], c = costoDe(id);
-    dialogo(`<h2>${h(p.nombre)}</h2><p class="nota">${h(D.categorias[p.cat]?.nombre)}. ${p.precio == null ? "Sin precio" : "Precio " + $$(p.precio)}${c ? `. Costo ${$$(c.total)} (material ${$$(c.material)}, trabajo ${$$(c.trabajo)})` : ". Sin costo"}${c && p.precio ? `. Deja ${$$(p.precio - c.total)} por pieza` : ""}</p>
+    const p = D.productos[id], c = costoDe(id), u = urlFoto(id);
+    dialogo(`<h2>${h(p.nombre)}</h2>${u ? `<img class="foto" src="${u}" alt="Foto de ${h(p.nombre)}">` : ""}${botonesFoto(id, u)}<p class="nota">${h(D.categorias[p.cat]?.nombre)}. ${p.precio == null ? "Sin precio" : "Precio " + $$(p.precio)}${c ? `. Costo ${$$(c.total)} (material ${$$(c.material)}, trabajo ${$$(c.trabajo)})` : ". Sin costo"}${c && p.precio ? `. Deja ${$$(p.precio - c.total)} por pieza` : ""}</p>
       <div class="cod">${barras(id)}</div><p><span class="total">${p.stock}</span> en inventario</p>
       <div class="dos">${campo("n", "Piezas", "", ENT)}<label>Operación<select name="op" id="f-op">${opc([["mas", "Entraron (tejidas)"], ["menos", "Salieron (regalo, merma)"], ["conteo", "Conteo: hay esta cantidad"]])}</select></label></div>${campo("nota", "Nota")}
       <div class="pie"><button type="button" class="sec" data-a="kardex" data-id="${h(id)}">Movimientos</button><button type="button" class="sec" data-a="editProd" data-id="${h(id)}">Editar</button><button type="button" class="sec" data-a="cerrar">Cerrar</button><button class="pri">Registrar</button></div>`, d => {
@@ -245,6 +280,13 @@ const A = {
       aviso(`${p.nombre}: ${D.productos[id].stock} en inventario`);
     });
   },
+  foto(id, modo) {
+    pedirFoto(modo, img => {
+      if (!id) { fotoNueva = img; const v = $("f-vista"); if (v) { v.src = img; v.hidden = false; } return; }
+      if (aplicar([{ t: "set", c: "fotos", id, d: { img } }])) { if ($("dlg").open) A.verProd(id); aviso("Foto guardada"); }
+    });
+  },
+  async quitarFoto(id) { if (await confirmar("¿Quitar la foto de este producto?", "Quitar", "Volver") && aplicar([{ t: "del", c: "fotos", id }])) A.verProd(id); },
   kardex(id) {
     const ms = [...arr("movimientos").filter(m => m.sku === id).map(m => ({ ts: m.ts, d: m.delta, t: m.tipo + (m.nota ? `: ${m.nota}` : ""), por: m.por })),
       ...arr("ventas").filter(v => v.cant?.[id]).map(v => ({ ts: v.ts, d: -v.cant[id], t: "venta" + (v.cancelada ? " (cancelada después)" : ""), por: v.vendedor }))].sort((a, b) => b.ts - a.ts);
@@ -396,7 +438,8 @@ function barras(sku, imp) {
 function formProd(id) {
   const p = id ? D.productos[id] : { nombre: "", cat: cat || cats()[0]?.id, minimo: 2, precio: null }, c = id && K.vigente(D.costos[id]?.hist, Date.now());
   if (!cats().length) return A.nuevaCat();
-  dialogo(`<h2>${id ? "Editar producto" : "Nuevo producto"}</h2>${campo("nombre", "Nombre", p.nombre, "", "Si varía en color o tamaño, crea un producto por cada variante.")}
+  fotoNueva = null;
+  dialogo(`<h2>${id ? "Editar producto" : "Nuevo producto"}</h2>${campo("nombre", "Nombre", p.nombre, "", "Si varía en color o tamaño, crea un producto por cada variante.")}${id ? "" : `<img class="foto" id="f-vista" alt="Foto elegida" hidden>${botonesFoto("", false)}`}
     ${id ? `<p class="nota">Código ${h(id)}</p>` : `<label>Categoría<select name="cat">${opc(cats().map(x => [x.id, x.nombre]), p.cat)}</select></label>${campo("stock", "Existencia inicial", 0, ENT)}`}
     <div class="dos">${campo("precio", "Precio de venta", p.precio ?? "", DEC)}${campo("minimo", "Avisar al llegar a", p.minimo, ENT)}${campo("material", "Costo de material", c?.material ?? "", DEC)}${campo("horas", "Horas de trabajo", c?.horas ?? "", DEC)}</div>
     ${pie("Guardar", id ? `<button type="button" class="sec mal" data-a="archivar" data-id="${h(id)}">Quitar</button>` : "")}`, d => {
@@ -407,7 +450,7 @@ function formProd(id) {
     if (ho > 0 && !tarifas().length) aviso("Falta la tarifa por hora en Ajustes");
     const ops = [], sku = id || K.siguienteSku(D.categorias[d.cat].prefijo, Object.keys(D.productos));
     if (id) ops.push({ t: "upd", c: "productos", id, d: { nombre: n, precio: pr, minimo: mi } });
-    else { ops.push({ t: "set", c: "productos", id: sku, d: { nombre: n, cat: d.cat, precio: pr, stock: st, minimo: mi, activo: true } }); if (st) ops.push(mov(sku, st, "existencia inicial")); }
+    else { ops.push({ t: "set", c: "productos", id: sku, d: { nombre: n, cat: d.cat, precio: pr, stock: st, minimo: mi, activo: true } }); if (st) ops.push(mov(sku, st, "existencia inicial")); if (fotoNueva) ops.push({ t: "set", c: "fotos", id: sku, d: { img: fotoNueva } }); }
     if (ma != null && !costoIgual(sku, ma, ho)) ops.push(guardaCosto(sku, ma, ho));
     return aplicar(ops);
   });
@@ -445,7 +488,7 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.ma
 document.addEventListener("input", e => { if (e.target.id === "busca") { busca = e.target.value; pintar(); } });
 document.addEventListener("change", e => { const u = e.target.dataset?.rol; if (u) aplicar([{ t: "upd", c: "usuarios", id: u, d: { rol: e.target.value } }]); });
 addEventListener("online", repinta); addEventListener("offline", repinta);
-siFalla(e => { console.error(e); aviso(e.code === "permission-denied" ? "El servidor rechazó un cambio por permisos. Revísalo con la administradora." : e.code === "resource-exhausted" ? "Se agotó la cuota gratuita de hoy; se reintentará después." : "Error de datos: " + e.message); });
+siFalla((e, c) => { console.error(e); aviso(c === "fotos" && e.code === "permission-denied" ? "Para ver fotos falta publicar las reglas nuevas en Firebase." : e.code === "permission-denied" ? "El servidor rechazó un cambio por permisos. Revísalo con la administradora." : e.code === "resource-exhausted" ? "Se agotó la cuota gratuita de hoy; se reintentará después." : "Error de datos: " + e.message); });
 
 /* ---------- cuentas (modo nube) ---------- */
 const errAuth = e => ({ "auth/invalid-credential": "Correo o contraseña incorrectos.", "auth/email-already-in-use": "Ese correo ya tiene cuenta.", "auth/weak-password": "Usa al menos 6 caracteres.", "auth/invalid-email": "El correo no es válido.", "auth/network-request-failed": "La primera vez se necesita internet para entrar." }[e.code] || e.message);
@@ -460,7 +503,7 @@ function entrada(nueva) {
 }
 const espera = m => { $("nav").innerHTML = ""; $("cab").innerHTML = `<h1>${h(negocio)}</h1>`; $("vista").innerHTML = `<h2>${h(m)}</h2><button class="sec" data-a="salir">Cerrar sesión</button>`; };
 function suscribir() {
-  const cs = esAdmin() ? COLS : ["productos", "categorias", "ventas"];
+  const cs = esAdmin() ? COLS : ["productos", "categorias", "ventas", "fotos"];
   for (const c of cs) bd.escuchar(c, enNube && !esAdmin() && c === "ventas" ? yo.uid : null, (d, p, cache) => { D[c] = d; pend[c] = p; if (!cache) listo.add(c); repinta(); });
 }
 
