@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inventario y ventas</title>
+<meta name="theme-color" content="#a3154f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header id="cab"></header>
+<main id="vista"><p class="vacio">Cargando…</p></main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+<dialog id="cam">
+  <video id="video" playsinline muted></video>
+  <div class="mira"></div>
+  <p id="camMsg" role="status" tabindex="-1" autofocus>Apunta al código de barras</p>
+  <form id="camForm"><input id="camCod" placeholder="O escribe el código" autocapitalize="characters" autocomplete="off" aria-label="Código"><button class="pri">Agregar</button></form>
+  <button id="camFin" class="sec">Terminar</button>
+</dialog>
+<dialog id="conf"></dialog>
+<div id="aviso" role="status"></div>
+<div id="hoja"></div>
+<script src="lib/jsbarcode.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

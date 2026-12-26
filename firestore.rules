@@ -1,0 +1,53 @@
+rules_version = '2';
+// Se ejecutan en el servidor de Google: aunque alguien modifique la app en su
+// teléfono, no puede leer ni escribir nada que aquí no esté permitido.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function sesion()  { return request.auth != null; }
+    function rol()     { return get(/databases/$(db)/documents/usuarios/$(request.auth.uid)).data.rol; }
+    function admin()   { return sesion() && rol() == 'admin'; }
+    function vendedor(){ return sesion() && rol() == 'ventas'; }
+    function venta(id) { return /databases/$(db)/documents/ventas/$(id); }
+
+    // Cada quien crea su registro sin permisos; solo la administradora los concede.
+    match /usuarios/{uid} {
+      allow read:   if sesion() && (request.auth.uid == uid || admin());
+      allow create: if sesion() && request.auth.uid == uid && request.resource.data.rol == 'pendiente';
+      allow update, delete: if admin();
+    }
+
+    match /categorias/{id} {
+      allow read:  if admin() || vendedor();
+      allow write: if admin();
+    }
+
+    match /productos/{sku} {
+      allow read:  if admin() || vendedor();
+      allow write: if admin();
+      // Ventas solo puede restar existencias, y exactamente lo que dice una venta
+      // propia creada en la misma transacción.
+      allow update: if vendedor()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'ultimaVenta'])
+        && !exists(venta(request.resource.data.ultimaVenta))
+        && getAfter(venta(request.resource.data.ultimaVenta)).data.uid == request.auth.uid
+        && resource.data.stock - request.resource.data.stock
+           == getAfter(venta(request.resource.data.ultimaVenta)).data.cant[sku];
+    }
+
+    match /ventas/{id} {
+      allow read:  if admin() || (vendedor() && resource.data.uid == request.auth.uid);
+      allow write: if admin();
+      allow create: if vendedor()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.cancelada == false
+        && request.resource.data.descuento == 0
+        && request.resource.data.pedidoId == null
+        && request.resource.data.total >= 0;
+    }
+
+    // Costos, gastos, pedidos, movimientos y tarifa: solo administradora.
+    match /{col}/{id} {
+      allow read, write: if admin() && col in ['costos', 'config', 'movimientos', 'pedidos', 'gastos'];
+    }
+  }
+}
