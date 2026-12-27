@@ -91,6 +91,10 @@ Un pedido es ingreso al entregarse; sus anticipos cuentan antes solo en el flujo
 
 En *Inventario*, toca un producto y usa *Tomar foto* o *Elegir foto*. Se guardan reducidas en Firestore (colección `fotos`), no en Firebase Storage, y quedan en el teléfono para verse sin internet. El respaldo `.json` las incluye.
 
+## Forma de pago
+
+*Vender → Ventas registradas* muestra si cada venta fue en efectivo, con tarjeta o por transferencia, permite filtrarlas y suma lo vendido hoy con cada forma. Se elige al cobrar. Si un pedido se pagó de varias formas, aparecen todas con su importe.
+
 ## Inventario en Excel
 
 *Inventario → Descargar inventario en Excel* genera `inventario-AAAA-MM-DD.xlsx` con nombre, categoría, existencia, precio de venta, costo de material, horas de trabajo y código. Incluye todos los productos del catálogo, aunque haya un filtro en pantalla. Una celda vacía es un dato sin capturar. Solo lo ve quien administra. Es una copia para consulta: cambiarla no modifica la app, y no sustituye al respaldo `.json`.

@@ -21,7 +21,7 @@ const D = Object.fromEntries(COLS.map(c => [c, {}]));
 const pend = {};                       // colecciones con cambios sin subir
 const listo = new Set();               // colecciones ya leídas
 let yo = { uid: "local", nombre: "Dueña", rol: "admin" };
-let bd, vista = "vender", carrito = {}, busca = "", cat = "", sub = "nueva";
+let bd, vista = "vender", carrito = {}, busca = "", cat = "", sub = "nueva", pago = "";
 let per = { tipo: "mes", f: K.fechaLocal() };
 const esAdmin = () => yo.rol === "admin";
 const arr = c => Object.entries(D[c]).map(([id, d]) => ({ id, ...d }));
@@ -157,13 +157,24 @@ const seg = (k, xs) => `<div class="chips">${xs.map(([id, t]) => `<button data-a
 const items = () => Object.entries(carrito).filter(([s]) => D.productos[s]).map(([sku, cant]) => ({ sku, cant, nombre: D.productos[sku].nombre, precio: D.productos[sku].precio || 0 }));
 const totalCar = () => K.r2(items().reduce((s, x) => s + x.cant * x.precio, 0));
 
+// Forma de pago de una venta como lista de [método, importe]. Una venta normal tiene un solo método;
+// la entrega de un pedido puede tener varios, por ejemplo anticipo en efectivo y saldo con tarjeta.
+function pagosDe(v) {
+  const ps = (D.pedidos[v.pedidoId]?.pagos || []).filter(x => x.monto > 0);
+  if (v.cancelada || !ps.length) return [[v.metodo, v.total]];
+  const g = {}; for (const x of ps) g[x.metodo] = K.r2((g[x.metodo] || 0) + x.monto);
+  return Object.entries(g);
+}
+
 const V = {
   vender() {
     const cab = seg("sub", [["nueva", "Nueva venta"], ["hist", esAdmin() ? "Ventas registradas" : "Mis ventas"]]);
     if (sub === "hist") {
-      const vs = arr("ventas").sort((a, b) => b.ts - a.ts).slice(0, 200), hoy = K.fechaLocal();
-      const th = vs.filter(v => v.fecha === hoy && !v.cancelada).reduce((s, v) => s + v.total, 0);
-      return cab + `<div><p class="nota">Vendido hoy</p><p class="total">${$$(th)}</p></div><ul class="lista">${vs.map(v => `<li class="boton" data-a="verVenta" data-id="${h(v.id)}" tabindex="0"><div class="t"><b>${h(v.items.map(x => (x.cant > 1 ? x.cant + " " : "") + x.nombre).join(", "))}</b><small>${fFecha(v.fecha)}, ${hora(v.ts)}, ${h(v.vendedor)}</small></div><div class="n"><b>${$$(v.total)}</b><small>${v.cancelada ? '<span class="mal">Cancelada</span>' : h(v.metodo)}</small></div></li>`).join("") || '<li class="vacio">Aún no hay ventas.</li>'}</ul>`;
+      const todas = arr("ventas").sort((a, b) => b.ts - a.ts), hoy = todas.filter(v => v.fecha === K.fechaLocal() && !v.cancelada);
+      const vs = todas.filter(v => !pago || pagosDe(v).some(([m]) => m === pago)).slice(0, 200);
+      const hoyEn = m => K.r2(hoy.flatMap(pagosDe).reduce((s, [k, x]) => s + (k === m ? x : 0), 0));
+      return cab + `<section><h3>Forma de pago</h3><div class="chips" style="margin-top:6px">${[["", "Todas"], ...METODOS].map(([k, t]) => `<button data-a="pago" data-id="${k}" aria-pressed="${k === pago}">${t}</button>`).join("")}</div></section>
+        <div><p class="nota">Vendido hoy${pago ? `: ${pago.toLowerCase()}` : ""}</p><p class="total">${$$(pago ? hoyEn(pago) : hoy.reduce((s, v) => s + v.total, 0))}</p>${pago ? "" : `<table class="cta">${METODOS.map(([k, t]) => `<tr><td>${t}</td><td>${$$(hoyEn(k))}</td></tr>`).join("")}</table>`}</div><ul class="lista">${vs.map(v => `<li class="boton" data-a="verVenta" data-id="${h(v.id)}" tabindex="0"><div class="t"><b>${h(v.items.map(x => (x.cant > 1 ? x.cant + " " : "") + x.nombre).join(", "))}</b><small>${fFecha(v.fecha)}, ${hora(v.ts)}, ${h(v.vendedor)}</small></div><div class="n"><b>${$$(v.total)}</b><small>${v.cancelada ? '<span class="mal">Cancelada</span>, ' : ""}${h(pagosDe(v).map(([m]) => m).join(" + "))}</small></div></li>`).join("") || `<li class="vacio">${pago ? "No hay ventas con esta forma de pago." : "Aún no hay ventas."}</li>`}</ul>`;
     }
     const it = items();
     return cab + `<button class="pri" data-a="scanVenta" style="min-height:58px;font-size:18px">Escanear producto</button>
@@ -231,7 +242,7 @@ const costoIgual = (sku, m, hr) => { const c = K.vigente(D.costos[sku]?.hist, Da
 
 const A = {
   cerrar, ir(id) { vista = id; busca = ""; cat = ""; pintar(); scrollTo(0, 0); },
-  cat(id) { cat = id; pintar(); }, sub(id) { sub = id; pintar(); },
+  cat(id) { cat = id; pintar(); }, sub(id) { sub = id; pago = ""; pintar(); }, pago(id) { pago = id; pintar(); },
   per(id) { per.tipo = id; pintar(); }, antes: () => mover(-1), desp: () => mover(1),
   agregar(id) { const m = agregar(id); if (!carrito[id]) aviso(m); }, mas(id) { carrito[id]++; pintar(); },
   menos(id) { if (--carrito[id] <= 0) delete carrito[id]; pintar(); },
@@ -256,7 +267,8 @@ const A = {
   },
   verVenta(id) {
     const v = D.ventas[id];
-    dialogo(`<h2>${$$(v.total)}</h2><p class="nota">${fFecha(v.fecha)}, ${hora(v.ts)}. ${h(v.vendedor)}, ${h(v.metodo)}${v.cancelada ? ". Cancelada" : ""}</p><ul class="lista">${v.items.map(x => `<li><div class="t"><b>${h(x.nombre)}</b><small>${x.cant} × ${$$(x.precio)}</small></div><div class="n">${$$(x.cant * x.precio)}</div></li>`).join("")}${v.descuento ? `<li><div class="t">Descuento</div><div class="n">${$$(-v.descuento)}</div></li>` : ""}</ul>
+    dialogo(`<h2>${$$(v.total)}</h2><p class="nota">${fFecha(v.fecha)}, ${hora(v.ts)}. ${h(v.vendedor)}${v.cancelada ? ". Cancelada" : ""}</p><ul class="lista">${v.items.map(x => `<li><div class="t"><b>${h(x.nombre)}</b><small>${x.cant} × ${$$(x.precio)}</small></div><div class="n">${$$(x.cant * x.precio)}</div></li>`).join("")}${v.descuento ? `<li><div class="t">Descuento</div><div class="n">${$$(-v.descuento)}</div></li>` : ""}</ul>
+      <h3>Forma de pago</h3><table class="cta">${pagosDe(v).map(([m, x]) => `<tr><td>${h(m)}</td><td>${$$(x)}</td></tr>`).join("")}</table>
       <div class="pie">${esAdmin() && !v.cancelada ? `<button type="button" class="sec mal" data-a="cancVenta" data-id="${h(id)}">Cancelar venta</button>` : ""}<button type="button" class="pri" data-a="cerrar">Cerrar</button></div>`);
   },
   async cancVenta(id) {
