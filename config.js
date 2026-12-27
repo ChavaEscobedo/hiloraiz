@@ -12,4 +12,4 @@ export const firebase = {
   appId: "1:115531215481:web:ad06804eb3d677551e5aa8"
 };;
 
-export const negocio = "Tejidos a crochet";   // nombre que aparece arriba y en las etiquetas
+export const negocio = "Tienda Hilo Raíz";   // nombre que aparece arriba y en las etiquetas

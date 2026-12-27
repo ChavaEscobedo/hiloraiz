@@ -1,2 +1,2 @@
-{"name":"Inventario y ventas","short_name":"Tejidos","lang":"es-MX","start_url":"./","scope":"./","display":"standalone","background_color":"#ffffff","theme_color":"#a3154f",
+{"name":"Tienda Hilo Raíz","short_name":"Hilo raíz","lang":"es-MX","start_url":"./","scope":"./","display":"standalone","background_color":"#ffffff","theme_color":"#a3154f",
 "icons":[{"src":"icono-192.png","sizes":"192x192","type":"image/png"},{"src":"icono-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
